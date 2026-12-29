@@ -139,7 +139,7 @@ router.post("/login", async (req, res) => {
   }
 });
 
-// POST /api/auth/seed-admin (একবার কল করলেই MongoDB-তে Admin তৈরি হবে)
+
 router.post("/seed-admin", async (_req, res) => {
   try {
     const adminEmail = "admin@gmail.com";

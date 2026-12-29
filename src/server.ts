@@ -2,6 +2,8 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
+import { toNodeHandler } from "better-auth/node";
+import { auth } from "./lib/auth";
 import authRoutes from "./routes/auth";
 import publicRoutes from "./routes/public";
 import sellerRoutes from "./routes/seller";
@@ -18,7 +20,7 @@ const allowedOrigins = [
 
 const corsOptions: cors.CorsOptions = {
   origin: (origin, callback) => {
-    // Postman/Server-to-server রিকোয়েস্টে origin থাকে না
+    // Postman/Server-to-server রিকোয়েস্টে origin থাকে না
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
@@ -29,13 +31,17 @@ const corsOptions: cors.CorsOptions = {
   allowedHeaders: ["Content-Type", "Authorization"],
 };
 
-
 app.use(cors(corsOptions));
-
 app.options(/.*/, cors(corsOptions));
 
-app.use(express.json());
+// Better Auth রাউটগুলো অবশ্যই express.json()-এর আগে বসাতে হবে
+const betterAuthHandler = toNodeHandler(auth);
+app.all("/api/auth/sign-in/*splat", betterAuthHandler);
+app.all("/api/auth/callback/*splat", betterAuthHandler);
+app.all("/api/auth/get-session", betterAuthHandler);
+app.all("/api/auth/sign-out", betterAuthHandler);
 
+app.use(express.json());
 
 let isConnected = false;
 async function connectDB() {
@@ -49,7 +55,7 @@ async function connectDB() {
   }
 }
 
-// প্রতিটি API রিকোয়েস্টের আগে DB কানেক্ট নিশ্চিত করবে
+// প্রতিটি API রিকোয়েস্টের আগে DB কানেক্ট নিশ্চিত করবে
 app.use(async (_req, _res, next) => {
   await connectDB();
   next();
