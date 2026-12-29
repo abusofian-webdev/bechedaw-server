@@ -29,15 +29,14 @@ const corsOptions: cors.CorsOptions = {
   allowedHeaders: ["Content-Type", "Authorization"],
 };
 
-// CORS middleware সবার আগে রাখো
+
 app.use(cors(corsOptions));
 
-// Preflight OPTIONS রিকোয়েস্ট সরাসরি 204/200 দিয়ে পাস করবে (কোনো redirect হবে না)
-app.options("*", cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
 
 app.use(express.json());
 
-// MongoDB cached connection (Vercel-এর জন্য জরুরি)
+
 let isConnected = false;
 async function connectDB() {
   if (isConnected || !process.env.MONGODB_URI) return;
