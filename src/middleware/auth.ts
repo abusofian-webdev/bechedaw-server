@@ -1,5 +1,4 @@
 import { Request, Response, NextFunction } from "express";
-import { jwtVerify, createRemoteJWKSet } from "jose";
 import { User } from "../models/schemas";
 
 export interface AuthRequest extends Request {
@@ -7,7 +6,18 @@ export interface AuthRequest extends Request {
 }
 
 const authBaseUrl = process.env.BETTER_AUTH_URL || "http://localhost:5000";
-const JWKS = createRemoteJWKSet(new URL(`${authBaseUrl}/api/auth/jwks`));
+
+// jose-কে dynamic import করে cached JWKS তৈরি করা (Vercel CommonJS compatible)
+let jwksPromise: Promise<any> | null = null;
+const getJWKS = async () => {
+  if (!jwksPromise) {
+    jwksPromise = (async () => {
+      const { createRemoteJWKSet } = await import("jose");
+      return createRemoteJWKSet(new URL(`${authBaseUrl}/api/auth/jwks`));
+    })();
+  }
+  return jwksPromise;
+};
 
 export const verifyAuth = async (
   req: AuthRequest,
@@ -19,7 +29,10 @@ export const verifyAuth = async (
     if (!authHeader?.startsWith("Bearer ")) {
       return res.status(401).json({ message: "Unauthorized: No token provided" });
     }
+
     const token = authHeader.split(" ")[1];
+    const { jwtVerify } = await import("jose");
+    const JWKS = await getJWKS();
     const { payload } = await jwtVerify(token, JWKS);
 
     const dbUser = await User.findById(payload.sub || payload.id);
