@@ -36,10 +36,7 @@ app.options(/.*/, cors(corsOptions));
 
 // Better Auth রাউটগুলো অবশ্যই express.json()-এর আগে বসাতে হবে
 const betterAuthHandler = toNodeHandler(auth);
-app.all("/api/auth/sign-in/*splat", betterAuthHandler);
-app.all("/api/auth/callback/*splat", betterAuthHandler);
-app.all("/api/auth/get-session", betterAuthHandler);
-app.all("/api/auth/sign-out", betterAuthHandler);
+app.all(/^\/api\/auth\/(sign-in|callback|get-session|sign-out).*/, betterAuthHandler);
 
 app.use(express.json());
 
