@@ -45,12 +45,12 @@ async function getBetterAuthHandler() {
   if (cachedBetterAuthHandler) return cachedBetterAuthHandler;
 
   const [{ toNodeHandler }, { betterAuth }, { mongodbAdapter }, { MongoClient }] =
-    await Promise.all([
-      dynamicImport("better-auth/node"),
-      dynamicImport("better-auth"),
-      dynamicImport("better-auth/adapters/mongodb"),
-      dynamicImport("mongodb"),
-    ]);
+  await Promise.all([
+    import("better-auth/node"),
+    import("better-auth"),
+    import("better-auth/adapters/mongodb"),
+    import("mongodb"),
+  ]);
 
   const client = new MongoClient(process.env.MONGODB_URI!);
   const db = client.db();
