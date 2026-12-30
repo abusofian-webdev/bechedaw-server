@@ -10,7 +10,6 @@ import adminRoutes from "./routes/admin";
 
 const app = express();
 
-
 const allowedOrigins = [
   "http://localhost:3000",
   "https://bechedaw-client-sofian14.vercel.app",
@@ -34,23 +33,18 @@ const corsOptions: cors.CorsOptions = {
 app.use(cors(corsOptions));
 app.options(/.*/, cors(corsOptions));
 
-// TypeScript CommonJS বিল্ডে dynamic import() কে require()-এ রূপান্তর হওয়া আটকাতে
-const dynamicImport = new Function("specifier", "return import(specifier)") as (
-  specifier: string
-) => Promise<any>;
-
 let cachedBetterAuthHandler: any = null;
 
 async function getBetterAuthHandler() {
   if (cachedBetterAuthHandler) return cachedBetterAuthHandler;
 
   const [{ toNodeHandler }, { betterAuth }, { mongodbAdapter }, { MongoClient }] =
-  await Promise.all([
-    import("better-auth/node"),
-    import("better-auth"),
-    import("better-auth/adapters/mongodb"),
-    import("mongodb"),
-  ]);
+    await Promise.all([
+      import("better-auth/node"),
+      import("better-auth"),
+      import("better-auth/adapters/mongodb"),
+      import("mongodb"),
+    ]);
 
   const client = new MongoClient(process.env.MONGODB_URI!);
   const db = client.db();
@@ -100,7 +94,6 @@ async function connectDB() {
   }
 }
 
-// প্রতিটি API রিকোয়েস্টের আগে DB কানেক্ট নিশ্চিত করবে
 app.use(async (_req, _res, next) => {
   await connectDB();
   next();
@@ -108,6 +101,38 @@ app.use(async (_req, _res, next) => {
 
 app.get("/", (_req, res) => {
   res.send("Bechedaw.com API Running");
+});
+
+// Bechedaw Assistant Chat Route
+app.post("/api/ai/chat", (req, res) => {
+  const rawMessage = String(req.body?.message || "").trim();
+  const msg = rawMessage.toLowerCase();
+
+  let reply =
+    "Thanks for messaging Bechedaw Assistant! You can ask me about available listings, prices, buying, selling, or admin approval.";
+
+  if (
+    ["hi", "hello", "hey", "salam", "assalamualaikum"].some((g) =>
+      msg.includes(g)
+    )
+  ) {
+    reply =
+      "Hi! 👋 Welcome to Bechedaw.com. How can I help you today? You can ask about products, prices, buying, or selling.";
+  } else if (msg.includes("sell") || msg.includes("listing") || msg.includes("post")) {
+    reply =
+      "To sell on Bechedaw.com, register as a Seller, get approved by Admin, and publish items from /dashboard/seller.";
+  } else if (msg.includes("buy") || msg.includes("order")) {
+    reply =
+      "Browse listings, open a product page, and log in as a Buyer to place an order and track it.";
+  } else if (msg.includes("price")) {
+    reply =
+      "All product prices are listed directly on each item card and product details page.";
+  } else if (msg.includes("admin")) {
+    reply =
+      "Admins can log in at /login and moderate seller applications and pending listings from /dashboard/admin.";
+  }
+
+  return res.json({ reply });
 });
 
 app.use("/api/auth", authRoutes);
