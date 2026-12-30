@@ -19,7 +19,6 @@ const allowedOrigins = [
 
 const corsOptions: cors.CorsOptions = {
   origin: (origin, callback) => {
-    // Postman/Server-to-server রিকোয়েস্টে origin থাকে না
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
@@ -32,53 +31,6 @@ const corsOptions: cors.CorsOptions = {
 
 app.use(cors(corsOptions));
 app.options(/.*/, cors(corsOptions));
-
-let cachedBetterAuthHandler: any = null;
-
-async function getBetterAuthHandler() {
-  if (cachedBetterAuthHandler) return cachedBetterAuthHandler;
-
-  const [{ toNodeHandler }, { betterAuth }, { mongodbAdapter }, { MongoClient }] =
-    await Promise.all([
-      import("better-auth/node"),
-      import("better-auth"),
-      import("better-auth/adapters/mongodb"),
-      import("mongodb"),
-    ]);
-
-  const client = new MongoClient(process.env.MONGODB_URI!);
-  const db = client.db();
-
-  const auth = betterAuth({
-    database: mongodbAdapter(db),
-    secret: process.env.BETTER_AUTH_SECRET,
-    baseURL: process.env.BETTER_AUTH_URL || "http://localhost:5000",
-    basePath: "/api/auth",
-    trustedOrigins: allowedOrigins,
-    socialProviders: {
-      google: {
-        clientId: process.env.GOOGLE_CLIENT_ID!,
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-      },
-    },
-  });
-
-  cachedBetterAuthHandler = toNodeHandler(auth);
-  return cachedBetterAuthHandler;
-}
-
-// Better Auth রাউটগুলো অবশ্যই express.json()-এর আগে বসাতে হবে
-app.all(
-  /^\/api\/auth\/(sign-in|callback|get-session|sign-out).*/,
-  async (req, res, next) => {
-    try {
-      const handler = await getBetterAuthHandler();
-      return handler(req, res);
-    } catch (err) {
-      return next(err);
-    }
-  }
-);
 
 app.use(express.json());
 
