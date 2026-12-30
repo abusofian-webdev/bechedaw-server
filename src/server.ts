@@ -10,9 +10,11 @@ import adminRoutes from "./routes/admin";
 
 const app = express();
 
-// Allowed origins (Local + Live Client, trailing slash থাকলে কেটে নেবে)
+
 const allowedOrigins = [
   "http://localhost:3000",
+  "https://bechedaw-client-sofian14.vercel.app",
+  "https://bechedaw-client-git-main-sofian14.vercel.app",
   process.env.CLIENT_URL?.replace(/\/+$/, ""),
 ].filter(Boolean) as string[];
 
