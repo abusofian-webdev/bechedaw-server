@@ -2,8 +2,6 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
-import { toNodeHandler } from "better-auth/node";
-import { auth } from "./lib/auth";
 import authRoutes from "./routes/auth";
 import publicRoutes from "./routes/public";
 import sellerRoutes from "./routes/seller";
@@ -34,9 +32,57 @@ const corsOptions: cors.CorsOptions = {
 app.use(cors(corsOptions));
 app.options(/.*/, cors(corsOptions));
 
+// TypeScript CommonJS বিল্ডে dynamic import() কে require()-এ রূপান্তর হওয়া আটকাতে
+const dynamicImport = new Function("specifier", "return import(specifier)") as (
+  specifier: string
+) => Promise<any>;
+
+let cachedBetterAuthHandler: any = null;
+
+async function getBetterAuthHandler() {
+  if (cachedBetterAuthHandler) return cachedBetterAuthHandler;
+
+  const [{ toNodeHandler }, { betterAuth }, { mongodbAdapter }, { MongoClient }] =
+    await Promise.all([
+      dynamicImport("better-auth/node"),
+      dynamicImport("better-auth"),
+      dynamicImport("better-auth/adapters/mongodb"),
+      dynamicImport("mongodb"),
+    ]);
+
+  const client = new MongoClient(process.env.MONGODB_URI!);
+  const db = client.db();
+
+  const auth = betterAuth({
+    database: mongodbAdapter(db),
+    secret: process.env.BETTER_AUTH_SECRET,
+    baseURL: process.env.BETTER_AUTH_URL || "http://localhost:5000",
+    basePath: "/api/auth",
+    trustedOrigins: allowedOrigins,
+    socialProviders: {
+      google: {
+        clientId: process.env.GOOGLE_CLIENT_ID!,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      },
+    },
+  });
+
+  cachedBetterAuthHandler = toNodeHandler(auth);
+  return cachedBetterAuthHandler;
+}
+
 // Better Auth রাউটগুলো অবশ্যই express.json()-এর আগে বসাতে হবে
-const betterAuthHandler = toNodeHandler(auth);
-app.all(/^\/api\/auth\/(sign-in|callback|get-session|sign-out).*/, betterAuthHandler);
+app.all(
+  /^\/api\/auth\/(sign-in|callback|get-session|sign-out).*/,
+  async (req, res, next) => {
+    try {
+      const handler = await getBetterAuthHandler();
+      return handler(req, res);
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
 
 app.use(express.json());
 
